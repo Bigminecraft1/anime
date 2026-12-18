@@ -8,8 +8,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip project
-        run: unzip -q AnimeNews-project.zip -d project
+      - name: Pick newest project zip
+        run: |
+          best=""
+          bestv=0
+          i=0
+          for z in *.zip; do
+            d="p$i"
+            mkdir "$d"
+            if unzip -q "$z" -d "$d"; then
+              v=$(grep -oP 'versionCode = \K[0-9]+' "$d/app/build.gradle.kts" || echo 0)
+              echo "$z -> versionCode $v"
+              if [ "$v" -gt "$bestv" ]; then
+                bestv=$v
+                best="$d"
+              fi
+            fi
+            i=$((i+1))
+          done
+          if [ -z "$best" ]; then
+            echo "No project zip found"
+            exit 1
+          fi
+          echo "Building versionCode $bestv"
+          mv "$best" project
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
