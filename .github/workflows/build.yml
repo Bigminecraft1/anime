@@ -1,48 +1,29 @@
 name: Build APK
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Pick newest project zip
-        run: |
-          best=""
-          bestv=0
-          i=0
-          for z in *.zip; do
-            d="p$i"
-            mkdir "$d"
-            if unzip -q "$z" -d "$d"; then
-              v=$(grep -oP 'versionCode = \K[0-9]+' "$d/app/build.gradle.kts" || echo 0)
-              echo "$z -> versionCode $v"
-              if [ "$v" -gt "$bestv" ]; then
-                bestv=$v
-                best="$d"
-              fi
-            fi
-            i=$((i+1))
-          done
-          if [ -z "$best" ]; then
-            echo "No project zip found"
-            exit 1
-          fi
-          echo "Building versionCode $bestv"
-          mv "$best" project
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - name: Build
-        working-directory: project
+
+      - name: Build debug APK
         run: gradle assembleDebug --no-daemon
+
       - uses: actions/upload-artifact@v4
         with:
           name: AnimeNews-apk
-          path: project/app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
