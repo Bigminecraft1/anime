@@ -16,26 +16,42 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
-/** בודק ברקע כל שעה אם יש כתבות חדשות, ושולח התראה. */
+/** בודק ברקע כל שעה אם יש כתבות חדשות, ושולח התראה על הקטגוריות שנבחרו. */
 class NewsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
         val ctx = applicationContext
-        val items = try {
+        val fetched = try {
             NewsRepo.fetchAll()
         } catch (e: Exception) {
             return Result.retry()
         }
-        if (items.isEmpty()) return Result.retry()
+        if (fetched.isEmpty()) return Result.retry()
 
+        val items = NewsRepo.withCachedTranslations(ctx, fetched)
         val firstRun = !NewsRepo.hasSeen(ctx)
         val fresh = NewsRepo.unseen(ctx, items)
         NewsRepo.markSeen(ctx, items)
         NewsRepo.saveCache(ctx, items)
 
         // בהרצה הראשונה רק זוכרים מה כבר קיים, כדי לא להציף בהתראות.
-        if (!firstRun && fresh.isNotEmpty()) notify(ctx, fresh)
+        if (!firstRun) {
+            val enabled = NewsRepo.enabledCategories(ctx)
+            val wanted = fresh.filter { it.category in enabled }
+            if (wanted.isNotEmpty()) notify(ctx, translateForNotice(ctx, wanted))
+        }
         return Result.success()
+    }
+
+    /** מתרגם את שלוש הכותרות הראשונות להתראה, אם התרגום פעיל והמודל זמין ב-Wi-Fi. */
+    private suspend fun translateForNotice(ctx: Context, fresh: List<NewsItem>): List<NewsItem> {
+        if (!NewsRepo.translationOn(ctx)) return fresh
+        if (!HebrewTranslator.prepare(wifiOnly = true)) return fresh
+        val top = fresh.take(3).map {
+            if (it.titleHe.isNotBlank()) it
+            else it.copy(titleHe = HebrewTranslator.translate(it.title) ?: "")
+        }
+        return top + fresh.drop(3)
     }
 
     private fun notify(ctx: Context, fresh: List<NewsItem>) {
@@ -47,12 +63,13 @@ class NewsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             ctx, 0, Intent(ctx, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        fun shown(n: NewsItem) = n.titleHe.ifBlank { n.title }
         val title = if (fresh.size == 1) "כתבה חדשה באנימה" else "${fresh.size} כתבות חדשות באנימה"
-        val body = fresh.take(3).joinToString("\n") { "• " + it.title }
+        val body = fresh.take(3).joinToString("\n") { "• " + shown(it) }
         val n = NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(fresh.first().title)
+            .setContentText(shown(fresh.first()))
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(open)
             .setAutoCancel(true)
