@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- בועת הודעה -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,32 H70 A10,10 0 0 1 80,42 V60 A10,10 0 0 1 70,70 H50 L38,82 V70 A10,10 0 0 1 28,60 V42 A10,10 0 0 1 38,32 Z" />
+
+    <!-- נצנוץ גדול בתוך הבועה -->
+    <path android:pathData="M54,39 L57,48 L67,51 L57,54 L54,63 L51,54 L41,51 L51,48 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="41"
+                android:startY="39"
+                android:endX="67"
+                android:endY="63"
+                android:type="linear">
+                <item android:offset="0" android:color="#E8447F" />
+                <item android:offset="1" android:color="#5B3FD1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- נצנוץ קטן בפינה -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M82,18 L83.4,22.6 L88,24 L83.4,25.4 L82,30 L80.6,25.4 L76,24 L80.6,22.6 Z" />
+</vector>
